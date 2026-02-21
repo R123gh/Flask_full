@@ -1,0 +1,89 @@
+<header>
+    <div class="header-content">
+        <h1>🎤📷 RAG Based System</h1>
+        <p class="subtitle">Ask questions using text, voice, or upload an image</p>
+    </div>
+    <div class="header-status">
+        <span id="connection-status" class="status-indicator">
+            <span class="status-dot"></span>
+            <span class="status-text">Connected</span>
+        </span>
+    </div>
+</header>
+
+<style>
+.header-content {
+    position: relative;
+    z-index: 1;
+}
+
+.header-status {
+    margin-top: 15px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 20px;
+    font-size: 0.9rem;
+    backdrop-filter: blur(10px);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #28a745;
+    animation: pulse 2s ease-in-out infinite;
+}
+
+.status-dot.offline {
+    background: #dc3545;
+    animation: none;
+}
+
+.status-text {
+    font-weight: 500;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+</style>
+
+<script>
+async function checkConnectionStatus() {
+    const statusDot = document.querySelector('.status-dot');
+    const statusText = document.querySelector('.status-text');
+    
+    try {
+        const response = await fetch('/health');
+        const data = await response.json();
+        
+        if (data.status === 'healthy') {
+            statusDot.classList.remove('offline');
+            statusText.textContent = `Connected (${data.collection_count} chunks)`;
+        } else {
+            statusDot.classList.add('offline');
+            statusText.textContent = 'Disconnected';
+        }
+    } catch (error) {
+        statusDot.classList.add('offline');
+        statusText.textContent = 'Disconnected';
+    }
+}
+
+checkConnectionStatus();
+setInterval(checkConnectionStatus, 30000);
+</script>

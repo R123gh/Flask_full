@@ -1,0 +1,136 @@
+<footer class="footer">
+    <div class="footer-content">
+        <div class="footer-section">
+            <h4>About</h4>
+            <p>RAG-based AI system with voice, text, and image analysis capabilities.</p>
+        </div>
+        
+        <div class="footer-section">
+            <h4>Features</h4>
+            <ul>
+                <li>💬 Text & Voice Chat</li>
+                <li>📷 Image Analysis (OCR)</li>
+                <li>🔊 Text-to-Speech</li>
+                <li>🎯 Semantic Search</li>
+            </ul>
+        </div>
+        
+        <div class="footer-section">
+            <h4>Powered By</h4>
+            <ul>
+                <li>Groq LLM API</li>
+                <li>ChromaDB</li>
+                <li>OCR.Space</li>
+                <li>SentenceTransformers</li>
+            </ul>
+        </div>
+        
+        <div class="footer-section">
+            <h4>System Info</h4>
+            <p id="system-info">Loading...</p>
+        </div>
+    </div>
+    
+    <div class="footer-bottom">
+        <p>&copy; 2026 RAG Based System. All rights reserved.</p>
+        <p class="footer-version">Version 1.0.0</p>
+    </div>
+</footer>
+
+<style>
+.footer {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 40px 30px 20px;
+    margin-top: 50px;
+}
+
+.footer-content {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 30px;
+    max-width: 1200px;
+    margin: 0 auto 30px;
+}
+
+.footer-section h4 {
+    font-size: 1.1rem;
+    margin-bottom: 15px;
+    font-weight: 600;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.3);
+    padding-bottom: 8px;
+}
+
+.footer-section p {
+    font-size: 0.9rem;
+    line-height: 1.6;
+    opacity: 0.9;
+}
+
+.footer-section ul {
+    list-style: none;
+    padding: 0;
+}
+
+.footer-section ul li {
+    font-size: 0.9rem;
+    padding: 5px 0;
+    opacity: 0.9;
+}
+
+.footer-section ul li::before {
+    content: "→ ";
+    margin-right: 5px;
+}
+
+.footer-bottom {
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    padding-top: 20px;
+    text-align: center;
+}
+
+.footer-bottom p {
+    margin: 5px 0;
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+.footer-version {
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+    .footer {
+        padding: 30px 20px 15px;
+    }
+    
+    .footer-content {
+        grid-template-columns: 1fr;
+        gap: 25px;
+    }
+}
+</style>
+
+<script>
+async function loadSystemInfo() {
+    try {
+        const response = await fetch('/health');
+        const data = await response.json();
+        
+        const systemInfoEl = document.getElementById('system-info');
+        if (systemInfoEl) {
+            systemInfoEl.innerHTML = `
+                Status: <strong>${data.status}</strong><br>
+                Chunks: <strong>${data.collection_count}</strong>
+            `;
+        }
+    } catch (error) {
+        const systemInfoEl = document.getElementById('system-info');
+        if (systemInfoEl) {
+            systemInfoEl.innerHTML = 'Status: <strong>Offline</strong>';
+        }
+    }
+}
+
+loadSystemInfo();
+</script>
