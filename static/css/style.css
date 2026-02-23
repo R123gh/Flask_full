@@ -5,8 +5,8 @@
 }
 
 :root {
-    --primary-color: #667eea;
-    --secondary-color: #764ba2;
+    --primary-color: rgb(237, 126, 40);
+    --secondary-color: rgb(214, 104, 22);
     --success-color: #28a745;
     --warning-color: #ffc107;
     --info-color: #17a2b8;
@@ -22,7 +22,7 @@
 
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: rgb(255, 255, 255);
     min-height: 100vh;
     padding: 20px;
     color: var(--text-color);
@@ -39,7 +39,7 @@ body {
 }
 
 header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: rgb(237, 126, 40);
     color: white;
     padding: 40px 30px;
     text-align: center;
@@ -76,6 +76,10 @@ header h1 {
     border-bottom: 3px solid transparent;
     font-weight: 500;
     color: var(--text-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
 }
 
 .tab-btn:hover {
@@ -188,9 +192,12 @@ textarea {
 
 .btn-icon {
     padding: 15px 20px;
-    font-size: 1.5rem;
+    font-size: 1rem;
     background: var(--bg-color);
     border: 2px solid var(--border-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .btn-icon:hover {
@@ -302,6 +309,36 @@ textarea {
     font-size: 5rem;
     display: block;
     margin-bottom: 20px;
+}
+
+.tab-icon {
+    width: 18px;
+    height: 18px;
+    opacity: 0.85;
+}
+
+.btn-icon-img {
+    width: 20px;
+    height: 20px;
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-inline-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.upload-icon-img {
+    width: 64px;
+    height: 64px;
+    display: block;
+    margin: 0 auto 20px;
+    opacity: 0.75;
 }
 
 .upload-content p {

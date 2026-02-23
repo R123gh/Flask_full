@@ -2,6 +2,8 @@ from flask import Flask, request, jsonify, send_file, render_template
 from flask_cors import CORS
 import logging
 from io import BytesIO
+from PIL import Image, UnidentifiedImageError
+import io
 import os
 from werkzeug.utils import secure_filename
 
@@ -40,6 +42,28 @@ llm_service = None
 ocr_service = None
 tts_service = None
 
+
+def preprocess_image_for_ocr(image_bytes):
+    """Convert image to RGB, resize, and compress before OCR to reduce failures/timeouts."""
+    try:
+        image = Image.open(io.BytesIO(image_bytes))
+
+        if image.mode == 'RGBA':
+            image = image.convert('RGB')
+        elif image.mode not in ('RGB', 'L'):
+            image = image.convert('RGB')
+
+        image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+
+        output_buffer = io.BytesIO()
+        image.save(output_buffer, format='JPEG', quality=85)
+        return output_buffer.getvalue()
+
+    except UnidentifiedImageError:
+        raise ValueError("Invalid or unsupported image format")
+    except Exception as e:
+        raise ValueError(f"Image preprocessing failed: {str(e)}")
+
 def initialize_services():
     """Initialize all services"""
     global embedding_service, vector_db_service, llm_service, ocr_service, tts_service
@@ -56,16 +80,34 @@ def initialize_services():
             collection_name='video_chunks'
         )
         
-        llm_service = LLMService(
-            api_key=Config.GROQ_API_KEY,
-            model_name=Config.LLM_MODEL,
-            temperature=Config.LLM_TEMPERATURE,
-            max_tokens=Config.LLM_MAX_TOKENS
-        )
+        try:
+            llm_service = LLMService(
+                api_key=Config.GROQ_API_KEY,
+                model_name=Config.LLM_MODEL,
+                temperature=Config.LLM_TEMPERATURE,
+                max_tokens=Config.LLM_MAX_TOKENS
+            )
+        except Exception as e:
+            llm_service = None
+            logger.warning(f"LLM service unavailable: {str(e)}")
         
-        ocr_service = OCRService(api_key=Config.OCR_SPACE_API_KEY)
+        try:
+            ocr_service = OCRService(
+                api_key=Config.OCR_SPACE_API_KEY,
+                ocr_engine=Config.OCR_ENGINE,
+                timeout=Config.OCR_TIMEOUT,
+                retries=Config.OCR_RETRIES,
+                retry_delay=Config.OCR_RETRY_DELAY
+            )
+        except Exception as e:
+            ocr_service = None
+            logger.warning(f"OCR service unavailable: {str(e)}")
         
-        tts_service = TTSService(language='en', slow=False)
+        try:
+            tts_service = TTSService(language='en', slow=False)
+        except Exception as e:
+            tts_service = None
+            logger.warning(f"TTS service unavailable: {str(e)}")
         
         logger.info("=" * 60)
         logger.info("✓ All services initialized successfully")
@@ -134,6 +176,12 @@ def health_check():
 def api_query_text():
     """Text query endpoint"""
     try:
+        if llm_service is None:
+            return jsonify(format_response(
+                success=False,
+                error="LLM service is unavailable. Check dependencies and GROQ configuration."
+            )), 503
+
         data = request.get_json()
         
         if not data:
@@ -167,29 +215,10 @@ def api_query_text():
         
         context = "\n\n".join(results['documents'][0])
         
-        prompt = f"""You are a helpful AI assistant answering questions about video content.
-
-Video Content:
-{context}
-
-Question: {query}
-
-Instructions:
-- Use information from the video content when available
-- If the video mentions related concepts, use them to explain the topic
-- Combine the video content with your general knowledge to provide precise answers
-- Do not add extra information only dependent on the text
-- Be positive and constructive - focus on what you CAN explain
-- If the exact term isn't defined in the video but related concepts are mentioned, explain the concept using both the video context and general knowledge in less manner
-- Never say "the video doesn't cover this" - instead, provide relevant information from the video
-- Explain in topic five to six lines and use bullet points if needed to make it easier to read
-- For all questions, try to use text from the videos as much as possible
-- Give me answer only one time and do not repeat the answer in different ways
-- It should handle all type of questions and give me similar answers for all asked answer
-- If the video text is not present so explain the concept in precise
-- Always provide informative results
-
-Provide a clear and helpful answer:"""
+        prompt = llm_service.build_text_query_prompt(
+            context=context,
+            query=query
+        )
         
         answer = llm_service.generate_answer(prompt)
         
@@ -212,6 +241,12 @@ Provide a clear and helpful answer:"""
 def api_ocr_extract():
     """OCR extraction endpoint"""
     try:
+        if ocr_service is None:
+            return jsonify(format_response(
+                success=False,
+                error="OCR service is unavailable. Check dependencies and OCR configuration."
+            )), 503
+
         if 'image' not in request.files:
             return jsonify(format_response(
                 success=False,
@@ -227,12 +262,20 @@ def api_ocr_extract():
         filename = secure_filename(image_file.filename)
         logger.info(f"Processing OCR for image: {filename}")
         
-        image_bytes = image_file.read()
-        file_size = get_file_size_mb(len(image_bytes))
+        original_bytes = image_file.read()
+        image_bytes = preprocess_image_for_ocr(original_bytes)
+        original_size = get_file_size_mb(len(original_bytes))
+        processed_size = get_file_size_mb(len(image_bytes))
         
-        logger.info(f"Image size: {file_size} MB")
+        logger.info(f"Image size (original/processed): {original_size} MB / {processed_size} MB")
         
         extracted_text = ocr_service.extract_text(image_bytes)
+
+        if extracted_text.startswith("Error:"):
+            return jsonify(format_response(
+                success=False,
+                error=extracted_text
+            )), 503
         
         logger.info(f"OCR successful: {len(extracted_text)} characters extracted")
         
@@ -250,6 +293,18 @@ def api_ocr_extract():
 def api_image_query():
     """Image query with OCR and RAG endpoint"""
     try:
+        if ocr_service is None:
+            return jsonify(format_response(
+                success=False,
+                error="OCR service is unavailable. Check dependencies and OCR configuration."
+            )), 503
+
+        if llm_service is None:
+            return jsonify(format_response(
+                success=False,
+                error="LLM service is unavailable. Check dependencies and GROQ configuration."
+            )), 503
+
         if 'image' not in request.files:
             return jsonify(format_response(
                 success=False,
@@ -272,11 +327,18 @@ def api_image_query():
         filename = secure_filename(image_file.filename)
         logger.info(f"Processing image query: {filename}, query: '{query}'")
         
-        image_bytes = image_file.read()
+        original_bytes = image_file.read()
+        image_bytes = preprocess_image_for_ocr(original_bytes)
         
         extracted_text = ocr_service.extract_text(image_bytes)
+
+        if extracted_text.startswith("Error:"):
+            return jsonify(format_response(
+                success=False,
+                error=extracted_text
+            )), 503
         
-        if extracted_text.startswith("Error") or extracted_text == "No text found in image":
+        if extracted_text == "No text found in image":
             return jsonify(format_response(
                 success=True,
                 data={
@@ -294,30 +356,12 @@ def api_image_query():
         
         video_context = "\n\n".join(results['documents'][0]) if results['documents'][0] else ""
         
-        prompt = f"""You are a helpful AI assistant that combines information from multiple sources.
-
-TEXT EXTRACTED FROM IMAGE (via OCR):
-{extracted_text}
-
-RELATED CONTENT FROM VIDEO DATABASE:
-{video_context if video_context else "No related video content found."}
-
-USER QUESTION: {query if query else "Explain what's in the image and provide relevant information."}
-
-INSTRUCTIONS:
-- Analyze the text extracted from the image
-- Use the related video content to provide additional context
-- Answer the user's question in a precise manner
-- Be clear, detailed, and helpful
-- If the image contains code, explain it step by step
-- If there's related information in the video database, mention it
-- Combine all sources naturally in your response
-- Explain in 3-4 lines and use bullet points if needed
-- For all questions, try to use text from the videos as much as possible
-- Give answer only one time and do not repeat in different ways
-- If video text is not present, explain the concept precisely
-
-Provide a comprehensive answer:"""
+        prompt = llm_service.build_image_query_prompt(
+            extracted_text=extracted_text,
+            video_context=video_context,
+            user_query=query,
+            instructions=ocr_service.get_query_instructions()
+        )
         
         answer = llm_service.generate_answer(prompt)
         
@@ -342,6 +386,12 @@ Provide a comprehensive answer:"""
 def api_text_to_speech():
     """Text-to-speech endpoint"""
     try:
+        if tts_service is None:
+            return jsonify(format_response(
+                success=False,
+                error="TTS service is unavailable. Check dependencies and configuration."
+            )), 503
+
         data = request.get_json()
         
         if not data:

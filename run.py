@@ -25,7 +25,7 @@ def validate_configuration():
     """Validate configuration before starting"""
     try:
         Config.validate()
-        logger.info("✓ Configuration validated successfully")
+        logger.info("[OK] Configuration validated successfully")
         return True
     except ValueError as e:
         logger.error(f"Configuration validation failed:\n{e}")
@@ -49,15 +49,15 @@ def print_startup_info():
 def print_server_info():
     """Print server information after successful start"""
     logger.info("=" * 80)
-    logger.info("✓ SERVER STARTED SUCCESSFULLY")
+    logger.info("[OK] SERVER STARTED SUCCESSFULLY")
     logger.info("=" * 80)
     logger.info(f"")
-    logger.info(f"  🌐 Server URL:        http://{Config.HOST}:{Config.PORT}")
-    logger.info(f"  🏥 Health Check:      http://{Config.HOST}:{Config.PORT}/health")
-    logger.info(f"  📚 API Endpoints:     http://{Config.HOST}:{Config.PORT}/api/")
+    logger.info(f"  Server URL:        http://{Config.HOST}:{Config.PORT}")
+    logger.info(f"  Health Check:      http://{Config.HOST}:{Config.PORT}/health")
+    logger.info(f"  API Endpoints:     http://{Config.HOST}:{Config.PORT}/api/")
     logger.info(f"")
-    logger.info(f"  📊 Status:            Running")
-    logger.info(f"  🔧 Debug Mode:        {Config.DEBUG}")
+    logger.info(f"  Status:            Running")
+    logger.info(f"  Debug Mode:        {Config.DEBUG}")
     logger.info(f"")
     logger.info("=" * 80)
     logger.info("")
@@ -72,14 +72,14 @@ def main():
         create_directories()
         
         if not validate_configuration():
-            logger.error("✗ Cannot start server due to configuration errors")
+            logger.error("[ERROR] Cannot start server due to configuration errors")
             sys.exit(1)
         
         logger.info("Initializing services...")
         
         if not initialize_services():
-            logger.error("✗ Service initialization failed")
-            logger.error("✗ Cannot start server")
+            logger.error("[ERROR] Service initialization failed")
+            logger.error("[ERROR] Cannot start server")
             sys.exit(1)
         
         print_server_info()

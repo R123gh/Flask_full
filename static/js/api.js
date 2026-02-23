@@ -1,4 +1,31 @@
-const API_BASE_URL = window.location.origin;
+const resolveApiBaseUrl = () => {
+    const fromWindow = window.__API_BASE_URL;
+    const fromStorage = window.localStorage ? localStorage.getItem('API_BASE_URL') : null;
+    const fromMeta = document.querySelector('meta[name="api-base-url"]')?.content;
+    let fallback = window.location.origin;
+    if (!fromWindow && !fromStorage && !fromMeta) {
+        const host = window.location.hostname;
+        const isLocal = host === 'localhost' || host === '127.0.0.1';
+        if (isLocal && window.location.port && window.location.port !== '5000') {
+            fallback = `${window.location.protocol}//${host}:5000`;
+        }
+    }
+    const selected = fromWindow || fromStorage || fromMeta || fallback;
+    return selected.replace(/\/$/, '');
+};
+
+let API_BASE_URL = resolveApiBaseUrl();
+
+window.setApiBaseUrl = (url) => {
+    if (!url || typeof url !== 'string') {
+        throw new Error('API base URL must be a non-empty string');
+    }
+    API_BASE_URL = url.replace(/\/$/, '');
+    if (window.localStorage) {
+        localStorage.setItem('API_BASE_URL', API_BASE_URL);
+    }
+    return API_BASE_URL;
+};
 
 const API = {
     async healthCheck() {
@@ -143,6 +170,10 @@ const API = {
         } catch (error) {
             return false;
         }
+    },
+
+    getBaseUrl() {
+        return API_BASE_URL;
     }
 };
 
@@ -154,4 +185,4 @@ window.addEventListener('offline', () => {
     console.log('Connection lost');
 });
 
-export default API;
+window.API = API;

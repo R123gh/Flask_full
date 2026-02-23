@@ -37,12 +37,12 @@ const UI = {
     },
 
     showError(message) {
-        alert(`❌ Error: ${message}`);
+        alert(`Error: ${message}`);
         console.error(message);
     },
 
     showSuccess(message) {
-        console.log(`✓ ${message}`);
+        console.log(`${message}`);
     },
 
     displayTextAnswer(answer) {

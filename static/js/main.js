@@ -3,10 +3,11 @@ let currentAudioUrl = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     console.log('RAG System initializing...');
-    
+    console.log(`API Base URL: ${API.getBaseUrl()}`);
+
     await checkSystemHealth();
     initializeEventListeners();
-    
+
     console.log('RAG System ready!');
 });
 
@@ -14,10 +15,10 @@ async function checkSystemHealth() {
     try {
         const health = await API.healthCheck();
         if (health.status === 'healthy') {
-            console.log(`✓ Backend connected: ${health.collection_count} chunks available`);
+            console.log(`Backend connected: ${health.collection_count} chunks available`);
         }
     } catch (error) {
-        UI.showError('Backend connection failed. Please ensure the server is running.');
+        UI.showError(`Backend connection failed at ${API.getBaseUrl()}. Please ensure backend is running and reachable.`);
         console.error('Health check failed:', error);
     }
 }
@@ -68,7 +69,7 @@ function setupImageTab() {
 
     if (uploadArea) {
         uploadArea.addEventListener('click', () => imageInput.click());
-        
+
         uploadArea.addEventListener('dragover', (e) => {
             e.preventDefault();
             uploadArea.classList.add('dragover');
@@ -117,18 +118,23 @@ async function handleTextQuery() {
         return;
     }
 
-    UI.showLoading('💭 Thinking...');
+    UI.showLoading('Thinking...');
     UI.hideStatus('voice-status');
 
     try {
         const result = await API.queryText(query, 5);
 
-        if (result.error) {
-            throw new Error(result.error);
+        if (!result || result.success === false) {
+            throw new Error(result?.error || 'Query failed');
+        }
+
+        const answer = result?.data?.answer ?? result?.answer;
+        if (!answer) {
+            throw new Error('No answer returned from backend');
         }
 
         UI.hideLoading();
-        UI.displayTextAnswer(result.answer);
+        UI.displayTextAnswer(answer);
 
     } catch (error) {
         UI.hideLoading();
@@ -143,15 +149,15 @@ async function handleVoiceInput() {
         return;
     }
 
-    UI.showStatus('voice-status', '🎤 Listening... Speak now!', 'success');
+    UI.showStatus('voice-status', 'Listening... Speak now!', 'success');
 
     try {
         const transcript = await Voice.recognize();
-        
+
         if (transcript) {
             document.getElementById('query-input').value = transcript;
-            UI.showStatus('voice-status', `✓ ${transcript}`, 'success');
-            
+            UI.showStatus('voice-status', transcript, 'success');
+
             setTimeout(() => {
                 handleTextQuery();
             }, 500);
@@ -171,17 +177,17 @@ async function handleTextToSpeech() {
         return;
     }
 
-    UI.showLoading('🔊 Generating audio...');
+    UI.showLoading('Generating audio...');
 
     try {
         const audioBlob = await API.textToSpeech(answerText);
-        
+
         if (currentAudioUrl) {
             URL.revokeObjectURL(currentAudioUrl);
         }
-        
+
         currentAudioUrl = URL.createObjectURL(audioBlob);
-        
+
         const audioPlayer = document.getElementById('audio-player');
         audioPlayer.src = currentAudioUrl;
         audioPlayer.classList.remove('hidden');
@@ -201,7 +207,7 @@ function clearTextResults() {
     document.getElementById('text-result').classList.add('hidden');
     document.getElementById('audio-player').classList.add('hidden');
     UI.hideStatus('voice-status');
-    
+
     if (currentAudioUrl) {
         URL.revokeObjectURL(currentAudioUrl);
         currentAudioUrl = null;
@@ -210,7 +216,7 @@ function clearTextResults() {
 
 function handleImageSelect(file) {
     const maxSize = 16 * 1024 * 1024;
-    
+
     if (file.size > maxSize) {
         UI.showError('Image size must be less than 16MB');
         return;
@@ -238,17 +244,18 @@ async function handleImageAnalysis() {
 
     const query = document.getElementById('image-query-input').value.trim();
 
-    UI.showLoading('📝 Analyzing image...');
+    UI.showLoading('Analyzing image...');
 
     try {
         const result = await API.imageQuery(selectedImage, query, 5);
 
-        if (result.error) {
-            throw new Error(result.error);
+        if (!result || result.success === false) {
+            throw new Error(result?.error || 'Image analysis failed');
         }
 
+        const payload = result?.data ?? result;
         UI.hideLoading();
-        UI.displayImageResult(result);
+        UI.displayImageResult(payload);
 
     } catch (error) {
         UI.hideLoading();
@@ -258,14 +265,13 @@ async function handleImageAnalysis() {
 }
 
 function downloadResult() {
-    const ocrText = document.getElementById('ocr-text').value;
+    const ocrEl = document.getElementById('ocr-text');
+    const ocrText = ocrEl ? (ocrEl.value || '') : '';
     const answer = document.getElementById('image-answer').textContent;
 
-    const content = `=== IMAGE OCR TEXT ===
-${ocrText}
-
-=== AI ANSWER ===
-${answer}`;
+    const content = ocrText
+        ? `=== IMAGE OCR TEXT ===\n${ocrText}\n\n=== AI ANSWER ===\n${answer}`
+        : `=== AI ANSWER ===\n${answer}`;
 
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);

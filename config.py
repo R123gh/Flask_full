@@ -43,6 +43,9 @@ class Config:
     # OCR Configuration
     OCR_ENGINE = int(os.getenv("OCR_ENGINE", "2"))  # 1=fast, 2=accurate
     OCR_LANGUAGE = os.getenv("OCR_LANGUAGE", "eng")
+    OCR_TIMEOUT = float(os.getenv("OCR_TIMEOUT", "20"))
+    OCR_RETRIES = int(os.getenv("OCR_RETRIES", "2"))
+    OCR_RETRY_DELAY = float(os.getenv("OCR_RETRY_DELAY", "1.5"))
     
     # Query Limits
     MAX_QUERY_LENGTH = int(os.getenv("MAX_QUERY_LENGTH", "1000"))
